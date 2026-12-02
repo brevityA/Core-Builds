@@ -64,3 +64,10 @@ test('hostOrigin keeps scheme, host and port and rejects non-URLs', () => {
   assert.equal(hostOrigin(''), '');
   assert.equal(hostOrigin('not a url'), '');
 });
+
+test('a write carrying the key refuses redirects; one without it is untouched', () => {
+  const out = withHostAccessKey('https://aio.example.org', '/api/v1/user', post({ config: {} }), own);
+  assert.equal(out.redirect, 'error');
+  const other = post({ config: {} });
+  assert.equal(withHostAccessKey('https://elsewhere.example.org', '/api/v1/user', other, own).redirect, undefined);
+});

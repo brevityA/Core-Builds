@@ -38,7 +38,9 @@ export function withHostAccessKey(host, path, options, { key, keyHost } = {}) {
   let body;
   try { body = JSON.parse(options.body); } catch { return options; }
   if (!body || typeof body !== 'object' || !body.config || typeof body.config !== 'object') return options;
-  return { ...options, body: JSON.stringify({ ...body, config: { ...body.config, accessKey: k } }) };
+  // redirect:'error': a redirect must never carry the key to another origin (the relay
+  // already refuses redirects; this covers the direct fallback too).
+  return { ...options, redirect: 'error', body: JSON.stringify({ ...body, config: { ...body.config, accessKey: k } }) };
 }
 
 /** True when a /api/v1/status payload says config writes need the host's access key. */
