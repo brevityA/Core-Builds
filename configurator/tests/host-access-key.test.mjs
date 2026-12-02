@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { withHostAccessKey, hostRequiresAccessKey, sameHostOrigin } from '../src/core/host-access-key.js';
+import { withHostAccessKey, hostRequiresAccessKey, sameHostOrigin, hostOrigin } from '../src/core/host-access-key.js';
 
 const post = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const own = { key: 'operator-key', keyHost: 'https://aio.example.org' };
@@ -56,4 +56,11 @@ test('the key is a credential: kept out of share links and backups', () => {
   assert.doesNotMatch(share, /instanceAccessKey/);
   assert.match(app, /SENSITIVE_TOP_LEVEL_KEYS = new Set\(\[[^\]]*'instanceAccessKey'/);
   assert.match(app, /withHostAccessKey\(host, path, options/);
+});
+
+test('hostOrigin keeps scheme, host and port and rejects non-URLs', () => {
+  assert.equal(hostOrigin('https://aio.example.org/stremio/x/manifest.json'), 'https://aio.example.org');
+  assert.equal(hostOrigin('https://aio.example.org:8443/'), 'https://aio.example.org:8443');
+  assert.equal(hostOrigin(''), '');
+  assert.equal(hostOrigin('not a url'), '');
 });

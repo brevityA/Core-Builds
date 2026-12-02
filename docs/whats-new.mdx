@@ -14,10 +14,10 @@ For the template-suite release log, see the [Changelog](https://core-builds.mint
 
 <CardGroup cols={2}>
   <Card title="'Invalid addon password' explained" icon="sparkles">
-    AIOStreams sends it when the server has config protection on (CONFIG_ACCESS_KEY) and the setup carries no access key. Your service logins and your password are not the cause. The error now says so and what to do: pick a public host, or enter your own server's access key.
+    AIOStreams sends it when the server has config protection on (CONFIG_ACCESS_KEY) and the setup carries no access key. Your service logins and your password are not the cause. The error now says so and what to do, on Quick install and on the Custom / Self-hosted deploy alike: pick a public host, or enter your own server's access key.
   </Card>
   <Card title="Access key for your own AIOStreams server" icon="bolt">
-    Custom / Self-hosted now has an Access key field. It is sent only to that server, only when a setup is saved, and stays in this browser; it is never in share links or backups. Checked against AIOStreams 2.38.1 with protection on: refused without the key, accepted with it.
+    Custom / Self-hosted now has an Access key field. It is sent only to the server it was entered for (changing the server address clears it), only when a setup is saved, through the Core Builds relay that already carries your service keys and passes them on without keeping them. It stays in this browser and is never in share links or backups. Checked against AIOStreams 2.38.1 with protection on: refused without the key, accepted with it.
   </Card>
   <Card title="Warned before you deploy" icon="shield-check">
     Quick install reads each server's protection flag from its status page. A protected server without a key shows a lock on the host chip instead of 'healthy'. All 8 public hosts had protection off on Dec 2.

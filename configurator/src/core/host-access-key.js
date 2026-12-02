@@ -6,8 +6,10 @@
 // throws ADDON_PASSWORD_INVALID, "Invalid addon password" (401). The host says so up
 // front: /api/v1/status reports `settings.protected` (= appConfig.api.authRequired).
 //
-// The key is the operator's, so it is sent only to the host it was entered for, only on
-// config writes (POST/PUT /api/v1/user), and never stored in a template or share link.
+// The key is the operator's, so it is sent only to the origin it was entered for (a new
+// server URL clears it), only on config writes (POST/PUT /api/v1/user), and never stored
+// in a template or share link. Like service keys, it reaches a custom server through the
+// Core Builds relay, which forwards the request and logs no bodies.
 
 const WRITE_PATH = '/api/v1/user';
 const WRITE_METHODS = new Set(['POST', 'PUT']);
@@ -15,6 +17,9 @@ const WRITE_METHODS = new Set(['POST', 'PUT']);
 function originOf(url) {
   try { return new URL(String(url || '').trim()).origin; } catch { return ''; }
 }
+
+/** The origin (scheme, host and port) of a host URL, or '' when it is not one. */
+export function hostOrigin(url) { return originOf(url); }
 
 /** True when two host URLs are the same origin (scheme, host and port). */
 export function sameHostOrigin(a, b) {

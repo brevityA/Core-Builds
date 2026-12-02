@@ -46,7 +46,7 @@ import { buildFeedbackReport } from '../core/feedback-report-policy.js';
 import { preflightFindings, hasBlockers, summarise, findingsAsMessages } from '../core/preflight-policy.js';
 import { verifyAddonInstall } from '../core/install-transaction-policy.js';
 import { nuvioBadgePack, BADGE_BUILDER_PATH } from '../core/nuvio-badges.js';
-import { withHostAccessKey, hostRequiresAccessKey, sameHostOrigin } from '../core/host-access-key.js';
+import { withHostAccessKey, hostRequiresAccessKey, sameHostOrigin, hostOrigin } from '../core/host-access-key.js';
 import { withNuvioBadgeMarkers, stripNuvioBadgeMarkers, applyNuvioBadgeMarkers } from '../core/nuvio-badge-markers.js';
 import { isCinemeta, isConfiguredAioMetadata, isBareAioMetadata, patchCinemetaInCollection, resetCinemetaInCollection, aioMetadataDefaultConfig, sanitizeCinemetaPatches, DEFAULT_CINEMETA_PATCHES, AIOMETADATA_BASE, CINEMETA_MANIFEST_URL } from '../core/cinemeta-patch.js';
 import { unknownConfigKeys } from '../config/generated/aiostreams-config-schema.js';
@@ -430,7 +430,7 @@ async function probeExpressHost() {
   chip.title = routing.status === 'warn' ? routing.reasons.join(' ') : '';
   // Config protection (settings.protected): without the operator's access key every save
   // is refused with "Invalid addon password", so say so before Deploy.
-  const keyed = d.protected && sel.value === 'custom' && Boolean(S.instanceAccessKey) && sameHostOrigin(url, S.instanceUrl);
+  const keyed = d.protected && sel.value === 'custom' && Boolean(S.instanceAccessKey) && sameHostOrigin(url, S.instanceAccessKeyOrigin);
   if (d.ok && d.protected && !keyed) {
     chip.textContent = sel.value === 'custom' ? '🔒 needs its access key — add it under Host and config' : '🔒 protected — pick another host';
     chip.title = 'This AIOStreams server only accepts configs that carry its config access key (CONFIG_ACCESS_KEY). Without it every save is refused with "Invalid addon password".';
@@ -505,7 +505,7 @@ async function selectHealthyHost(timeout=4000, opts={}) {
 // Cloudflare Worker CORS proxy — see cloudflare-worker/README.md for deployment.
 // Set to '' to disable and fall back to direct-only fetches.
 const CORS_PROXY = 'https://core-builds-cors-proxy.tlorenzato26.workers.dev';
-const S = { service:null, device:null, resolution:null, audio:'limited', bandwidthMbps:0, content:null, name:'', multiServices:[], sizeLimit:'unlimited', formatter:'family-v4', fmtScore:DEFAULT_CORE_SCORE_MODE, p2pEnabled:false, qualityFirst:false, resolutionFirst:false, foreignLangKill:true, matchMode:'balanced', exclude4K:false, excludeDV:false, excludeHDR:false, nuvioBadgeMarkers:false, tmdbToken:'', tmdbApiKey:'', creds:{torbox:'',realdebrid:'',alldebrid:'',premiumize:'',debridlink:'',offcloud:'',easynews:'',easynewsPass:'',nzbgeek:'',debridio:'',debrider:'',nzbnoob:'',althub:'',usenetcrawler:'',drunkenslug:'',nzbfinder:'',jackett:'',prowlarr:'',subdl:'',penguplay:''}, instanceHost:'elfhosted', instanceUrl:'', instanceAccessKey:'', instanceUuid:'', instancePassword:'', baseUuid:'', basePassword:'', quickStart:false, langs: ['English'], langsSet: false, langExclusive: false, cacheMode: 'mixed', streamPool: 'normal', pseArch: 'standard', telemetryOk: false, simpleMode: false, outputProfile:'auto', aiostreamsVersion:DEFAULT_AIOSTREAMS_VERSION, installMode: 'direct', stremioEmail: '', stremioPassword: '', subtitleLangs: ['en'], subtitleAddons: ['opensubtitles-v3-plus'], streamProxy: { ...DEFAULT_STREAM_PROXY, proxiedServices: [], proxiedAddons: [] }, streamProxyPassword: '', catalogs: ['tmdb-addon'], dedupMerge: false, optionalScrapers: [], cleanInstall: false, quickProfile: 'balanced', quickCacheChosen: false, preloadEnabled:true, autoPlayMethod:'matchingFile', addonTimeout:6000, patchCinemeta:false, installAIOMeta:false, cinemetaPatches:[...DEFAULT_CINEMETA_PATCHES], metaKeys:{ mdblist:'', rpdb:'' }, libraryBoost:'default', nzbFailover:false, nzbFailoverPosition:'after-torrents', maxFailoverNzbs:3, addonServices:[] };
+const S = { service:null, device:null, resolution:null, audio:'limited', bandwidthMbps:0, content:null, name:'', multiServices:[], sizeLimit:'unlimited', formatter:'family-v4', fmtScore:DEFAULT_CORE_SCORE_MODE, p2pEnabled:false, qualityFirst:false, resolutionFirst:false, foreignLangKill:true, matchMode:'balanced', exclude4K:false, excludeDV:false, excludeHDR:false, nuvioBadgeMarkers:false, tmdbToken:'', tmdbApiKey:'', creds:{torbox:'',realdebrid:'',alldebrid:'',premiumize:'',debridlink:'',offcloud:'',easynews:'',easynewsPass:'',nzbgeek:'',debridio:'',debrider:'',nzbnoob:'',althub:'',usenetcrawler:'',drunkenslug:'',nzbfinder:'',jackett:'',prowlarr:'',subdl:'',penguplay:''}, instanceHost:'elfhosted', instanceUrl:'', instanceAccessKey:'', instanceAccessKeyOrigin:'', instanceUuid:'', instancePassword:'', baseUuid:'', basePassword:'', quickStart:false, langs: ['English'], langsSet: false, langExclusive: false, cacheMode: 'mixed', streamPool: 'normal', pseArch: 'standard', telemetryOk: false, simpleMode: false, outputProfile:'auto', aiostreamsVersion:DEFAULT_AIOSTREAMS_VERSION, installMode: 'direct', stremioEmail: '', stremioPassword: '', subtitleLangs: ['en'], subtitleAddons: ['opensubtitles-v3-plus'], streamProxy: { ...DEFAULT_STREAM_PROXY, proxiedServices: [], proxiedAddons: [] }, streamProxyPassword: '', catalogs: ['tmdb-addon'], dedupMerge: false, optionalScrapers: [], cleanInstall: false, quickProfile: 'balanced', quickCacheChosen: false, preloadEnabled:true, autoPlayMethod:'matchingFile', addonTimeout:6000, patchCinemeta:false, installAIOMeta:false, cinemetaPatches:[...DEFAULT_CINEMETA_PATCHES], metaKeys:{ mdblist:'', rpdb:'' }, libraryBoost:'default', nzbFailover:false, nzbFailoverPosition:'after-torrents', maxFailoverNzbs:3, addonServices:[] };
 // A clean template update must not inherit unrelated wizard/experimental flags.
 const INITIAL_STATE = cloneUpdateValue(S);
 function replaceState(nextState) {
@@ -1079,6 +1079,9 @@ function loadState() {
         if (parsed.instancePassword) S.instancePassword = parsed.instancePassword;
         // Local only (not in SHARE_KEYS): a protected self-hosted server's config access key.
         if (typeof parsed.instanceAccessKey === 'string') S.instanceAccessKey = parsed.instanceAccessKey.trim().slice(0, 200);
+        // The key only ever goes to the server it was entered for.
+        S.instanceAccessKeyOrigin = S.instanceAccessKey && typeof parsed.instanceAccessKeyOrigin === 'string' ? hostOrigin(parsed.instanceAccessKeyOrigin) : '';
+        if (!S.instanceAccessKeyOrigin) S.instanceAccessKey = '';
         if (parsed.baseUuid) S.baseUuid = parsed.baseUuid;
         if (parsed.basePassword) S.basePassword = parsed.basePassword;
         if (parsed.streamProxy) S.streamProxy = normaliseStreamProxyState(parsed.streamProxy);
@@ -2929,7 +2932,7 @@ function renderCore() {
                 <label>Access key <span style="text-transform:none;letter-spacing:0;color:#6b7280">· only if your server asks for one</span></label>
                 <input class="name-input" id="aioAccessKey" type="password" placeholder="Your server's config access key" autocapitalize="none" autocomplete="off" spellcheck="false"
                   value="${escH(S.instanceAccessKey||'')}" data-action="update-access-key" maxlength="200">
-                <div class="u-hint">A server with config protection on (CONFIG_ACCESS_KEY) refuses every save without it, with "Invalid addon password". Sent only to this server, kept in this browser, never in share links.</div>
+                <div class="u-hint">A server with config protection on (CONFIG_ACCESS_KEY) refuses every save without it, with "Invalid addon password". Sent only to this server, through the Core Builds relay, which passes it on and keeps nothing. Kept in this browser, never in share links.</div>
               </div>
               <div class="name-row" style="margin-bottom:0">
                 <div class="u-between6">
@@ -4573,9 +4576,20 @@ document.addEventListener('DOMContentLoaded', () => {
       const raw = e.target.value.trim();
       if (raw && !/^https?:\/\/.+/i.test(raw)) { showToast('URL must start with http:// or https://', true); return; }
       S.instanceUrl = raw;
+      // An access key belongs to one server: a different server URL clears it,
+      // so it is never sent anywhere but where it was entered.
+      if (S.instanceAccessKey) {
+        if (!S.instanceAccessKeyOrigin) S.instanceAccessKeyOrigin = hostOrigin(raw);
+        else if (!sameHostOrigin(raw, S.instanceAccessKeyOrigin)) {
+          S.instanceAccessKey = ''; S.instanceAccessKeyOrigin = '';
+          const keyInput = document.getElementById('aioAccessKey'); if (keyInput) keyInput.value = '';
+          showToast('Access key cleared: it belongs to the previous server');
+        }
+        saveState();
+      }
     }
     else if (a === 'update-pwd') S.instancePassword = e.target.value;
-    else if (a === 'update-access-key') { S.instanceAccessKey = e.target.value.trim(); saveState(); }
+    else if (a === 'update-access-key') { S.instanceAccessKey = e.target.value.trim(); S.instanceAccessKeyOrigin = S.instanceAccessKey ? hostOrigin(S.instanceUrl) : ''; saveState(); }
     else if (a === 'update-base-uuid') { S.baseUuid = e.target.value.trim(); e.target.style.borderColor = S.baseUuid ? 'rgba(168,85,247,.5)' : ''; }
     else if (a === 'update-base-pwd') S.basePassword = e.target.value;
     else if (a === 'update-uuid') {
@@ -6378,7 +6392,7 @@ function upgradeToTemplate(input, opts = {}) {
   const parsed = parseTemplateToState(tpl);
   const nextState = { ...cloneUpdateValue(INITIAL_STATE), ...parsed };
   // Keep the user's delivery destination/account, not unrelated wizard flags.
-  for (const key of ['instanceHost', 'instanceUrl', 'instanceAccessKey', 'instanceUuid', 'instancePassword', 'installMode', 'stremioEmail', 'stremioPassword', 'telemetryOk']) {
+  for (const key of ['instanceHost', 'instanceUrl', 'instanceAccessKey', 'instanceAccessKeyOrigin', 'instanceUuid', 'instancePassword', 'installMode', 'stremioEmail', 'stremioPassword', 'telemetryOk']) {
     nextState[key] = savedState[key];
   }
   nextState.creds = { ...INITIAL_STATE.creds, ...inheritUpdateCredentials(savedState.creds || {}, parsed.creds || {}) };
@@ -9622,7 +9636,7 @@ function updatedInPlaceHtml(hostLbl) {
 async function writeHostFetch(host, path, options, timeout) {
   // A protected self-hosted server needs its config access key on every config write;
   // it is added only for the server it was entered for (core/host-access-key.js).
-  options = withHostAccessKey(host, path, options, { key: S.instanceAccessKey, keyHost: S.instanceHost === 'custom' ? S.instanceUrl : '' });
+  options = withHostAccessKey(host, path, options, { key: S.instanceAccessKey, keyHost: S.instanceHost === 'custom' ? S.instanceAccessKeyOrigin : '' });
   if (!CORS_PROXY) return fetchWithTimeout(`${host}${path}`, options, timeout);
   let res;
   try {
@@ -9868,8 +9882,20 @@ async function openInAIOStreams() {
         if (uuid && !readBack) { result.innerHTML = updatedInPlaceHtml(hostLabel); return; }
         const epwd = readBack || encodeURIComponent(pwd);
         showManifestModal(`${resolvedBase}/stremio/${outUuid}/${epwd}/manifest.json`, pwd, hostLabel);
-      } else throw new Error('API Error');
+      } else {
+        const refusal = new Error(`API_ERROR:${data?.error?.message || data?.message || `Server returned ${res.status}`}`);
+        refusal.refused = aioHostRefused(res, data);
+        throw refusal;
+      }
     } catch(e) {
+      // The host answered with its own refusal: show it, and what it means,
+      // instead of a connection error.
+      if (e?.refused && e.message.startsWith('API_ERROR:')) {
+        resetBtn(origHtml);
+        const detail = e.message.slice(10);
+        result.innerHTML = `<div class="u-mt12 import-success import-error" data-host-refusal><strong class="u-red">Config rejected by AIOStreams</strong>${aioErrorHelpHtml(detail)}<code style="font-size:.72rem;background:rgba(0,0,0,.3);padding:4px 8px;border-radius:4px;display:block;margin-top:6px;word-break:break-word;color:#f87171">${escHtml(detail)}</code></div>`;
+        return;
+      }
       if (e.message && e.message.startsWith('HOST_')) {
         resetBtn(origHtml);
         result.innerHTML = hostErrorHtml(e.message);
