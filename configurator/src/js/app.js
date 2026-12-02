@@ -46,6 +46,7 @@ import { buildFeedbackReport } from '../core/feedback-report-policy.js';
 import { preflightFindings, hasBlockers, summarise, findingsAsMessages } from '../core/preflight-policy.js';
 import { verifyAddonInstall } from '../core/install-transaction-policy.js';
 import { nuvioBadgePack, BADGE_BUILDER_PATH } from '../core/nuvio-badges.js';
+import { withHostAccessKey, hostRequiresAccessKey, sameHostOrigin, hostOrigin } from '../core/host-access-key.js';
 import { withNuvioBadgeMarkers, stripNuvioBadgeMarkers, applyNuvioBadgeMarkers } from '../core/nuvio-badge-markers.js';
 import { isCinemeta, isConfiguredAioMetadata, isBareAioMetadata, patchCinemetaInCollection, resetCinemetaInCollection, aioMetadataDefaultConfig, sanitizeCinemetaPatches, DEFAULT_CINEMETA_PATCHES, AIOMETADATA_BASE, CINEMETA_MANIFEST_URL } from '../core/cinemeta-patch.js';
 import { unknownConfigKeys } from '../config/generated/aiostreams-config-schema.js';
@@ -58,7 +59,7 @@ const STEPS = 6;
 // workflow) the raw x.y here expands to x.y.0 in package.json / versions.json and
 // the release tag; the built badge drops the trailing .0. At the 2026-09-06
 // audit the release tag was v3.7.0 while this said 3.1 — they must move together.
-const CONFIGURATOR_VERSION = '3.54';
+const CONFIGURATOR_VERSION = '3.55';
 // Set to a collector endpoint to enable the opt-in anonymous usage ping (service+device+resolution only).
 // Leave empty to keep the feature fully disabled and hidden.
 const USAGE_BEACON_URL = '';
@@ -347,7 +348,7 @@ async function probeHostDetail(url, timeout=4000) {
     const payload = await res.clone().json().catch(() => null);
     const version = payload?.data?.version || payload?.version || '';
     if (version && !versionAtLeast(version, MIN_AIOSTREAMS_VERSION)) out = { ok:false, ms, version, reason:'outdated' };
-    else out = { ok:true, ms, version, degraded: ms > 2500 };
+    else out = { ok:true, ms, version, degraded: ms > 2500, protected: hostRequiresAccessKey(payload) };
   }
   // Cache detail alongside parsed capabilities if available
   try {
@@ -427,6 +428,15 @@ async function probeExpressHost() {
     if (rgx.status === 'blocked') { chip.textContent = '✕ ' + rgx.reason.split(' — ')[0]; chip.title = rgx.reason; chip.style.color = '#f87171'; chip.style.borderColor = 'rgba(248,113,113,.35)'; return; }
   }
   chip.title = routing.status === 'warn' ? routing.reasons.join(' ') : '';
+  // Config protection (settings.protected): without the operator's access key every save
+  // is refused with "Invalid addon password", so say so before Deploy.
+  const keyed = d.protected && sel.value === 'custom' && Boolean(S.instanceAccessKey) && sameHostOrigin(url, S.instanceAccessKeyOrigin);
+  if (d.ok && d.protected && !keyed) {
+    chip.textContent = sel.value === 'custom' ? '🔒 needs its access key — add it under Host and config' : '🔒 protected — pick another host';
+    chip.title = 'This AIOStreams server only accepts configs that carry its config access key (CONFIG_ACCESS_KEY). Without it every save is refused with "Invalid addon password".';
+    chip.style.color = '#f87171'; chip.style.borderColor = 'rgba(248,113,113,.35)';
+    return;
+  }
   if (d.ok && !d.degraded)      { chip.textContent = `● healthy${d.version?' v'+d.version:''} · ${d.ms}ms${routing.status==='warn'?' · behind target':''}`; chip.style.color = routing.status==='warn' ? '#fbbf24' : '#34d399'; chip.style.borderColor = routing.status==='warn' ? 'rgba(251,191,36,.35)' : 'rgba(52,211,153,.35)'; }
   else if (d.ok)                { chip.textContent = `● slow · ${d.ms}ms${routing.status==='warn'?' · behind target':''}`; chip.style.color='#fbbf24'; chip.style.borderColor='rgba(251,191,36,.35)'; }
   else if (d.reason==='outdated'){ chip.textContent = `● outdated ${d.version?'v'+d.version:''}`; chip.style.color='#f87171'; chip.style.borderColor='rgba(248,113,113,.35)'; }
@@ -495,7 +505,7 @@ async function selectHealthyHost(timeout=4000, opts={}) {
 // Cloudflare Worker CORS proxy — see cloudflare-worker/README.md for deployment.
 // Set to '' to disable and fall back to direct-only fetches.
 const CORS_PROXY = 'https://core-builds-cors-proxy.tlorenzato26.workers.dev';
-const S = { service:null, device:null, resolution:null, audio:'limited', bandwidthMbps:0, content:null, name:'', multiServices:[], sizeLimit:'unlimited', formatter:'family-v4', fmtScore:DEFAULT_CORE_SCORE_MODE, p2pEnabled:false, qualityFirst:false, resolutionFirst:false, foreignLangKill:true, matchMode:'balanced', exclude4K:false, excludeDV:false, excludeHDR:false, nuvioBadgeMarkers:false, tmdbToken:'', tmdbApiKey:'', creds:{torbox:'',realdebrid:'',alldebrid:'',premiumize:'',debridlink:'',offcloud:'',easynews:'',easynewsPass:'',nzbgeek:'',debridio:'',debrider:'',nzbnoob:'',althub:'',usenetcrawler:'',drunkenslug:'',nzbfinder:'',jackett:'',prowlarr:'',subdl:'',penguplay:''}, instanceHost:'elfhosted', instanceUrl:'', instanceUuid:'', instancePassword:'', baseUuid:'', basePassword:'', quickStart:false, langs: ['English'], langsSet: false, langExclusive: false, cacheMode: 'mixed', streamPool: 'normal', pseArch: 'standard', telemetryOk: false, simpleMode: false, outputProfile:'auto', aiostreamsVersion:DEFAULT_AIOSTREAMS_VERSION, installMode: 'direct', stremioEmail: '', stremioPassword: '', subtitleLangs: ['en'], subtitleAddons: ['opensubtitles-v3-plus'], streamProxy: { ...DEFAULT_STREAM_PROXY, proxiedServices: [], proxiedAddons: [] }, streamProxyPassword: '', catalogs: ['tmdb-addon'], dedupMerge: false, optionalScrapers: [], cleanInstall: false, quickProfile: 'balanced', quickCacheChosen: false, preloadEnabled:true, autoPlayMethod:'matchingFile', addonTimeout:6000, patchCinemeta:false, installAIOMeta:false, cinemetaPatches:[...DEFAULT_CINEMETA_PATCHES], metaKeys:{ mdblist:'', rpdb:'' }, libraryBoost:'default', nzbFailover:false, nzbFailoverPosition:'after-torrents', maxFailoverNzbs:3, addonServices:[] };
+const S = { service:null, device:null, resolution:null, audio:'limited', bandwidthMbps:0, content:null, name:'', multiServices:[], sizeLimit:'unlimited', formatter:'family-v4', fmtScore:DEFAULT_CORE_SCORE_MODE, p2pEnabled:false, qualityFirst:false, resolutionFirst:false, foreignLangKill:true, matchMode:'balanced', exclude4K:false, excludeDV:false, excludeHDR:false, nuvioBadgeMarkers:false, tmdbToken:'', tmdbApiKey:'', creds:{torbox:'',realdebrid:'',alldebrid:'',premiumize:'',debridlink:'',offcloud:'',easynews:'',easynewsPass:'',nzbgeek:'',debridio:'',debrider:'',nzbnoob:'',althub:'',usenetcrawler:'',drunkenslug:'',nzbfinder:'',jackett:'',prowlarr:'',subdl:'',penguplay:''}, instanceHost:'elfhosted', instanceUrl:'', instanceAccessKey:'', instanceAccessKeyOrigin:'', instanceUuid:'', instancePassword:'', baseUuid:'', basePassword:'', quickStart:false, langs: ['English'], langsSet: false, langExclusive: false, cacheMode: 'mixed', streamPool: 'normal', pseArch: 'standard', telemetryOk: false, simpleMode: false, outputProfile:'auto', aiostreamsVersion:DEFAULT_AIOSTREAMS_VERSION, installMode: 'direct', stremioEmail: '', stremioPassword: '', subtitleLangs: ['en'], subtitleAddons: ['opensubtitles-v3-plus'], streamProxy: { ...DEFAULT_STREAM_PROXY, proxiedServices: [], proxiedAddons: [] }, streamProxyPassword: '', catalogs: ['tmdb-addon'], dedupMerge: false, optionalScrapers: [], cleanInstall: false, quickProfile: 'balanced', quickCacheChosen: false, preloadEnabled:true, autoPlayMethod:'matchingFile', addonTimeout:6000, patchCinemeta:false, installAIOMeta:false, cinemetaPatches:[...DEFAULT_CINEMETA_PATCHES], metaKeys:{ mdblist:'', rpdb:'' }, libraryBoost:'default', nzbFailover:false, nzbFailoverPosition:'after-torrents', maxFailoverNzbs:3, addonServices:[] };
 // A clean template update must not inherit unrelated wizard/experimental flags.
 const INITIAL_STATE = cloneUpdateValue(S);
 function replaceState(nextState) {
@@ -539,7 +549,7 @@ function releaseMigrationForControl(action, element) {
     if (key === 'preloadEnabled') releaseMigrationFields(['preloadStreams']);
   }
 }
-const SENSITIVE_TOP_LEVEL_KEYS = new Set(['instancePassword', 'basePassword', 'stremioPassword']);
+const SENSITIVE_TOP_LEVEL_KEYS = new Set(['instancePassword', 'basePassword', 'stremioPassword', 'instanceAccessKey']);
 const SENSITIVE_KEY_TOKENS = ['password', 'apikey', 'api_key', 'token', 'secret', 'credential', 'auth'];
 
 function isSensitiveKeyName(key) {
@@ -1067,6 +1077,11 @@ function loadState() {
         if (parsed.instanceUrl) S.instanceUrl = parsed.instanceUrl;
         if (parsed.instanceUuid) S.instanceUuid = parsed.instanceUuid;
         if (parsed.instancePassword) S.instancePassword = parsed.instancePassword;
+        // Local only (not in SHARE_KEYS): a protected self-hosted server's config access key.
+        if (typeof parsed.instanceAccessKey === 'string') S.instanceAccessKey = parsed.instanceAccessKey.trim().slice(0, 200);
+        // The key only ever goes to the server it was entered for.
+        S.instanceAccessKeyOrigin = S.instanceAccessKey && typeof parsed.instanceAccessKeyOrigin === 'string' ? hostOrigin(parsed.instanceAccessKeyOrigin) : '';
+        if (!S.instanceAccessKeyOrigin) S.instanceAccessKey = '';
         if (parsed.baseUuid) S.baseUuid = parsed.baseUuid;
         if (parsed.basePassword) S.basePassword = parsed.basePassword;
         if (parsed.streamProxy) S.streamProxy = normaliseStreamProxyState(parsed.streamProxy);
@@ -2913,6 +2928,12 @@ function renderCore() {
                 <input class="name-input" id="aioUrl" type="url" placeholder="https://your-aiostreams.example.com"
                   value="${S.instanceHost==='custom'?escH(S.instanceUrl):''}" data-action="update-url" maxlength="200">
               </div>
+              <div id="aioKeyRow" class="name-row" style="margin-bottom:0;${S.instanceHost==='custom'?'':'display:none'}">
+                <label>Access key <span style="text-transform:none;letter-spacing:0;color:#6b7280">· only if your server asks for one</span></label>
+                <input class="name-input" id="aioAccessKey" type="password" placeholder="Your server's config access key" autocapitalize="none" autocomplete="off" spellcheck="false"
+                  value="${escH(S.instanceAccessKey||'')}" data-action="update-access-key" maxlength="200">
+                <div class="u-hint">A server with config protection on (CONFIG_ACCESS_KEY) refuses every save without it, with "Invalid addon password". Sent only to this server, through the Core Builds relay, which passes it on and keeps nothing. Kept in this browser, never in share links.</div>
+              </div>
               <div class="name-row" style="margin-bottom:0">
                 <div class="u-between6">
                   <span style="color:#8b949e;font-size:.82rem;text-transform:uppercase;letter-spacing:.05em">Password</span>
@@ -4508,6 +4529,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const showUuid = val !== 'auto';
       const showCfgLink = (val !== 'custom' && val !== 'auto');
       if (urlRow)  urlRow.style.display  = (val === 'custom') ? '' : 'none';
+      const keyRow = document.getElementById('aioKeyRow');
+      if (keyRow) keyRow.style.display = (val === 'custom') ? '' : 'none';
       if (uuidRow) uuidRow.style.display = showUuid ? '' : 'none';
       if (cfgLinkRow) cfgLinkRow.style.display = showCfgLink ? '' : 'none';
       if (cfgLink && HOST_BASE_URLS[val]) cfgLink.href = HOST_BASE_URLS[val] + '/configure';
@@ -4553,8 +4576,20 @@ document.addEventListener('DOMContentLoaded', () => {
       const raw = e.target.value.trim();
       if (raw && !/^https?:\/\/.+/i.test(raw)) { showToast('URL must start with http:// or https://', true); return; }
       S.instanceUrl = raw;
+      // An access key belongs to one server: a different server URL clears it,
+      // so it is never sent anywhere but where it was entered.
+      if (S.instanceAccessKey) {
+        if (!S.instanceAccessKeyOrigin) S.instanceAccessKeyOrigin = hostOrigin(raw);
+        else if (!sameHostOrigin(raw, S.instanceAccessKeyOrigin)) {
+          S.instanceAccessKey = ''; S.instanceAccessKeyOrigin = '';
+          const keyInput = document.getElementById('aioAccessKey'); if (keyInput) keyInput.value = '';
+          showToast('Access key cleared: it belongs to the previous server');
+        }
+        saveState();
+      }
     }
     else if (a === 'update-pwd') S.instancePassword = e.target.value;
+    else if (a === 'update-access-key') { S.instanceAccessKey = e.target.value.trim(); S.instanceAccessKeyOrigin = S.instanceAccessKey ? hostOrigin(S.instanceUrl) : ''; saveState(); }
     else if (a === 'update-base-uuid') { S.baseUuid = e.target.value.trim(); e.target.style.borderColor = S.baseUuid ? 'rgba(168,85,247,.5)' : ''; }
     else if (a === 'update-base-pwd') S.basePassword = e.target.value;
     else if (a === 'update-uuid') {
@@ -6357,7 +6392,7 @@ function upgradeToTemplate(input, opts = {}) {
   const parsed = parseTemplateToState(tpl);
   const nextState = { ...cloneUpdateValue(INITIAL_STATE), ...parsed };
   // Keep the user's delivery destination/account, not unrelated wizard flags.
-  for (const key of ['instanceHost', 'instanceUrl', 'instanceUuid', 'instancePassword', 'installMode', 'stremioEmail', 'stremioPassword', 'telemetryOk']) {
+  for (const key of ['instanceHost', 'instanceUrl', 'instanceAccessKey', 'instanceAccessKeyOrigin', 'instanceUuid', 'instancePassword', 'installMode', 'stremioEmail', 'stremioPassword', 'telemetryOk']) {
     nextState[key] = savedState[key];
   }
   nextState.creds = { ...INITIAL_STATE.creds, ...inheritUpdateCredentials(savedState.creds || {}, parsed.creds || {}) };
@@ -7272,10 +7307,11 @@ function togglePwd() {
   if (eye) eye.style.color = show ? '#00d4ff' : '#4b5563';
 }
 
-// Floor for a hand-typed manifest password. This is our own guard, not a value
-// read from the AIOStreams schema (the pinned contract carries no password rule):
-// the host validates server-side and answers only "Invalid addon password", so a
-// short one is caught here instead. makePwd() produces 12+ chars, well clear of it.
+// Floor for a hand-typed manifest password. AIOStreams itself refuses fewer than 6
+// characters (USER_NEW_PASSWORD_TOO_SHORT, packages/core/src/db/repositories/users.ts);
+// this floor is deliberately stricter. ("Invalid addon password" is a different
+// refusal: the host's config access key, see core/host-access-key.js.) makePwd()
+// produces 12+ chars, well clear of it.
 const MIN_MANUAL_PWD_LEN = 8;
 
 function makePwd() {
@@ -7515,8 +7551,8 @@ function promptPassword() {
       });
     });
     // A too-short manual password is rejected by the host AFTER the config has
-    // been posted, and the host's message ("Invalid addon password") does not say
-    // why — so gate it here and say what is wrong while it can still be fixed.
+    // been posted (USER_NEW_PASSWORD_TOO_SHORT under 6 characters), so gate it
+    // here and say what is wrong while it can still be fixed.
     const warnEl = overlay.querySelector('.pwd-manual-warn');
     const manualPwdOk = () => manualInput.value.trim().length >= MIN_MANUAL_PWD_LEN;
     const syncManual = () => {
@@ -9598,6 +9634,9 @@ function updatedInPlaceHtml(hostLbl) {
 }
 
 async function writeHostFetch(host, path, options, timeout) {
+  // A protected self-hosted server needs its config access key on every config write;
+  // it is added only for the server it was entered for (core/host-access-key.js).
+  options = withHostAccessKey(host, path, options, { key: S.instanceAccessKey, keyHost: S.instanceHost === 'custom' ? S.instanceAccessKeyOrigin : '' });
   if (!CORS_PROXY) return fetchWithTimeout(`${host}${path}`, options, timeout);
   let res;
   try {
@@ -9843,8 +9882,20 @@ async function openInAIOStreams() {
         if (uuid && !readBack) { result.innerHTML = updatedInPlaceHtml(hostLabel); return; }
         const epwd = readBack || encodeURIComponent(pwd);
         showManifestModal(`${resolvedBase}/stremio/${outUuid}/${epwd}/manifest.json`, pwd, hostLabel);
-      } else throw new Error('API Error');
+      } else {
+        const refusal = new Error(`API_ERROR:${data?.error?.message || data?.message || `Server returned ${res.status}`}`);
+        refusal.refused = aioHostRefused(res, data);
+        throw refusal;
+      }
     } catch(e) {
+      // The host answered with its own refusal: show it, and what it means,
+      // instead of a connection error.
+      if (e?.refused && e.message.startsWith('API_ERROR:')) {
+        resetBtn(origHtml);
+        const detail = e.message.slice(10);
+        result.innerHTML = `<div class="u-mt12 import-success import-error" data-host-refusal><strong class="u-red">Config rejected by AIOStreams</strong>${aioErrorHelpHtml(detail)}<code style="font-size:.72rem;background:rgba(0,0,0,.3);padding:4px 8px;border-radius:4px;display:block;margin-top:6px;word-break:break-word;color:#f87171">${escHtml(detail)}</code></div>`;
+        return;
+      }
       if (e.message && e.message.startsWith('HOST_')) {
         resetBtn(origHtml);
         result.innerHTML = hostErrorHtml(e.message);

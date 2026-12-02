@@ -16,6 +16,10 @@ test('known refusals get their explanation', () => {
   assert.equal(id('No credentials found for service torbox'), 'needs-service');
   assert.equal(id('Every group must have at least one addon'), 'empty-group');
   assert.equal(id('Invalid password'), 'auth');
+  // AIOStreams' ADDON_PASSWORD_INVALID: the host's config access key, not the user's password.
+  assert.equal(id('Invalid addon password'), 'access-key');
+  assert.equal(id('Server returned 401: Invalid addon password'), 'access-key');
+  assert.equal(id('Please make sure the addon password is provided and correct by attempting to create/save a user first'), 'access-key');
   assert.equal(id('Server returned 429'), 'rate-limit');
   assert.equal(id('Server returned 413'), 'too-large');
   assert.equal(id('TypeError: Failed to fetch'), 'network');

@@ -33,6 +33,15 @@ export const AIO_ERROR_HELP = [
     help: 'This is a build problem, not something you did. Use Report an issue so it can be fixed; Export JSON keeps your settings in the meantime.',
   },
   {
+    // assertConfigAccessKey (AIOStreams packages/core/src/utils/auth.ts): the host has
+    // config protection on and the config carried no access key. Not the user's
+    // password, which has its own errors (USER_NEW_PASSWORD_TOO_SHORT and the like).
+    id: 'access-key',
+    re: /invalid addon password|addon password is provided/i,
+    title: 'This host only accepts setups with its access key',
+    help: 'The AIOStreams server has config protection turned on, so it refuses any setup without its access key. Your service logins and your password are not the problem. Pick a public host under AIOStreams host, or, if this is your own server, enter its access key under Custom / Self-hosted.',
+  },
+  {
     id: 'auth',
     re: /invalid (password|credentials)|incorrect password|wrong password|unauthori[sz]ed|\b401\b|user not found|uuid not found/i,
     title: 'Wrong password or config ID',
