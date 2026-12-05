@@ -20,7 +20,7 @@
     "release": "npm test && npm run validate && npm run build"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "esbuild": "^0.28.2"
   }
 }
