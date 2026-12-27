@@ -1,4 +1,9 @@
 export const CHANGELOG = [
+  { v:'3.56', date:'Dec 27 2026', items:[
+    'Setups save on ElfHosted again — ElfHosted accepts a regex only when it matches its own list exactly. Vidhin05 changed 4 of those patterns (Radarr UHD Bluray T1 and T2, Radarr HD Bluray T2, Radarr Web T3), and setups carrying the old text could be refused with "regexes are not allowed". On Dec 27 ElfHosted\'s list held all 4 new patterns and none of the old ones.',
+    'Three more release groups ranked — the new patterns add ATELiER, SoLaR and FIEND. No group was removed and no score changed.',
+    'Update your setup if ElfHosted refused it — build it again here, or re-import your template: each active template that carries these patterns has a new patch version.',
+  ]},
   { v:'3.55', date:'Dec 2 2026', items:[
     '"Invalid addon password" explained — AIOStreams sends it when the server has config protection on (CONFIG_ACCESS_KEY) and the setup carries no access key. Your service logins and your password are not the cause. The error now says so and what to do, on Quick install and on the Custom / Self-hosted deploy alike: pick a public host, or enter your own server\'s access key.',
     'Access key for your own AIOStreams server — Custom / Self-hosted now has an Access key field. It is sent only to the server it was entered for (changing the server address clears it), only when a setup is saved, through the Core Builds relay that already carries your service keys and passes them on without keeping them. It stays in this browser and is never in share links or backups. Checked against AIOStreams 2.38.1 with protection on: refused without the key, accepted with it.',

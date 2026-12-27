@@ -1,14 +1,30 @@
 ---
-title: "What's New — Configurator v3.55"
+title: "What's New — Configurator v3.56"
 sidebarTitle: "What's New"
-description: "Latest Core Builds Configurator releases (v3.55 and earlier), auto-generated from the in-app changelog."
+description: "Latest Core Builds Configurator releases (v3.56 and earlier), auto-generated from the in-app changelog."
 ---
 
 # What's New in the Configurator
 
-This page is regenerated from `configurator/src/data/changelog.js` by `scripts/sync-docs.py`, so it always reflects the latest shipped configurator version (currently **v3.55**).
+This page is regenerated from `configurator/src/data/changelog.js` by `scripts/sync-docs.py`, so it always reflects the latest shipped configurator version (currently **v3.56**).
 
 For the template-suite release log, see the [Changelog](https://core-builds.mintlify.app/changelog).
+
+## Configurator v3.56 (Dec 27 2026)
+
+<CardGroup cols={2}>
+  <Card title="Setups save on ElfHosted again" icon="sparkles">
+    ElfHosted accepts a regex only when it matches its own list exactly. Vidhin05 changed 4 of those patterns (Radarr UHD Bluray T1 and T2, Radarr HD Bluray T2, Radarr Web T3), and setups carrying the old text could be refused with 'regexes are not allowed'. On Dec 27 ElfHosted's list held all 4 new patterns and none of the old ones.
+  </Card>
+  <Card title="Three more release groups ranked" icon="bolt">
+    the new patterns add ATELiER, SoLaR and FIEND. No group was removed and no score changed.
+  </Card>
+  <Card title="Update your setup if ElfHosted refused it" icon="shield-check">
+    build it again here, or re-import your template: each active template that carries these patterns has a new patch version.
+  </Card>
+</CardGroup>
+
+---
 
 ## Configurator v3.55 (Dec 2 2026)
 
@@ -65,21 +81,5 @@ For the template-suite release log, see the [Changelog](https://core-builds.mint
   </Card>
   <Card title="Generated output unchanged" icon="sliders">
     every reference config is byte-for-byte what 3.52 produced apart from the version stamp. Badges are imported into Nuvio from a link and stored there; they are not part of the AIOStreams config.
-  </Card>
-</CardGroup>
-
----
-
-## Configurator v3.52 (Nov 26 2026)
-
-<CardGroup cols={2}>
-  <Card title="Main page shows the tools people use most" icon="sparkles">
-    Account Tools (install, copy and back up addons on Stremio and Nuvio), the Troubleshooter and the Speed Test now sit on the main page next to Core Builds, Start Here and the Template Inspector.
-  </Card>
-  <Card title="Nuvio Stack Genie and Core Badge Builder moved to All Core Tools" icon="bolt">
-    both are still one tap away under All Core Tools.
-  </Card>
-  <Card title="Generated output unchanged" icon="shield-check">
-    every reference config is byte-for-byte what 3.51 produced apart from the version stamp. Only the main page links changed.
   </Card>
 </CardGroup>
